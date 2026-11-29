@@ -11,16 +11,19 @@ three-segment labels (overnight, day1, drift).
 - `universe_pilot.csv` - 8 pilot firms keyed by CIK (3 delisted on purpose).
 - `tests/test_edgar.py` - 3 tests, using real AAPL rows.
 - `data/events_8k_202_pilot.csv` - pilot output, 2015-2024, 309 events.
-- `src/prices.py` - yfinance daily adjusted open/close (`auto_adjust=True`), cached in `data/raw/prices/`.
+- `src/prices.py` - CRSP daily prices from WRDS (`crsp.dsf_v2`), adjusted open/close, raw rows cached in
+  `data/raw/crsp/`; PERMNO lookup; S&P 500 membership spells (`crsp.dsp500list_v2`).
+- `scripts/add_permno.py` - adds a `permno` column to the universe csv (run once, check by hand).
 - `src/returns.py` - three-segment log returns and market-model abnormal returns vs SPY.
 - `scripts/build_labels.py` - events csv -> `data/labels_8k_202_pilot.csv`.
-- `tests/test_returns.py` - 6 tests (synthetic prices + one real AAPL event).
+- `tests/test_returns.py` - 7 tests (synthetic prices, one real AAPL event, CRSP adjustment).
 
 ## Run
     pip install -r requirements.txt
     set SEC_USER_AGENT=Your Name your_email@ucsd.edu      (PowerShell: $env:SEC_USER_AGENT="...")
     python scripts/collect_events.py --universe universe_pilot.csv
-    python scripts/build_labels.py --events data/events_8k_202_pilot.csv
+    python scripts/add_permno.py --universe universe_pilot.csv      (needs a WRDS account)
+    python scripts/build_labels.py --events data/events_8k_202_pilot.csv --universe universe_pilot.csv
     python -m pytest -q
 
 ## Verified facts (checked 2026-11-20)
@@ -35,8 +38,10 @@ three-segment labels (overnight, day1, drift).
 ## Pilot results (8 firms, 2015-2024)
 - 309 events: 295 after_close, 14 pre_market, 0 intraday.
 - CTXS moved to pre-market releases in 2019-2021; AMD, NVDA, VMW have a few pre-market ones.
-- 16 events come less than 45 days after the previous one for the same firm. These are probably
-  pre-announcements or 8-Ks that attach Item 2.02 to other news (not opened yet). Open question below.
+- 16 pairs of 8-Ks are less than 45 days apart. All 32 were opened (2026-11-29): in 13 pairs the extra
+  one is the EARLIER filing (preliminary results / guidance update / CEO change with Item 2.02); in 3 pairs
+  it is the later one (AMD 2018-02-27 and XLNX 2018-05-10 ASC 606 recasts, ORCL 2022-07-11 CloudWorld
+  press release). All are kept as separate events (decision below).
 
 ## Labels (step 2)
 Day t = last close before the release is public; t+1 = first tradeable open (from `first_trade_date`).
@@ -47,12 +52,18 @@ Day t = last close before the release is public; t+1 = first tradeable open (fro
   estimated but not subtracted (it is per day, and overnight/day1 are parts of one day); the same
   close-to-close beta is used for the overnight and intraday segments.
 - Events without full prices (no data, short history, too close to the end) get NaN labels.
-- Yahoo has no prices for delisted tickers (XLNX, CTXS, VMW checked 2026-11-29: "No data found,
-  symbol may be delisted"), so those 102 pilot events have NaN labels until another source is chosen.
+- Prices: CRSP, not yfinance. Yahoo has no prices for delisted tickers (XLNX, CTXS, VMW checked
+  2026-11-29: "No data found, symbol may be delisted"). CRSP covers them. Legacy SIZ (`crsp.dsf`)
+  ended with Dec 2024 data, so the code uses CIZ (`crsp.dsf_v2`).
+- Adjusted close = cumulative product of (1 + dlyret); adjusted open = adjusted close * dlyopen / dlyclose.
+  A missing dlyret in the middle makes later prices NaN (no silent 0%).
 
-## Open choices (not decided here)
-1. What to do with extra Item 2.02 8-Ks (pre-announcements): keep as separate events, drop them,
-   or keep only the one closest to the 10-Q/10-K for that quarter.
-2. Point-in-time S&P 500 IT membership list: source not chosen yet. `universe_pilot.csv` is only a pilot.
-3. 8-K/A amendments are dropped (only original `8-K` is kept).
-4. Price source for delisted firms (yfinance has none).
+## Decisions (2026-11-28)
+1. Extra Item 2.02 8-Ks: keep every one as a separate event (no filtering in code).
+2. S&P 500 membership: CRSP `crsp.dsp500list_v2` via WRDS (`sp500_members`).
+3. Prices: CRSP via WRDS for all firms and SPY; yfinance is not used.
+
+## Still open
+1. GICS sector history for the IT filter (CRSP has no GICS). 2018 and 2023-03-17 GICS changes matter.
+2. Linking CRSP PERMNO to SEC CIK for the full universe (CCM link via Compustat, or by hand).
+3. 8-K/A amendments are dropped (only original `8-K` is kept); 1 case in the pilot (CTXS 2017-01-26).

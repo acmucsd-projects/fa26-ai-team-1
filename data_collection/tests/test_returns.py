@@ -93,3 +93,19 @@ def test_real_aapl_august_2024_segments():
     assert r["overnight"] == pytest.approx(np.log(216.92 / 216.13))
     assert r["day1"] == pytest.approx(np.log(217.62 / 216.92))
     assert r["drift"] == pytest.approx(np.log(211.14 / 217.62))
+
+
+def test_crsp_to_prices_uses_total_return_and_same_day_open_ratio():
+    from src.prices import crsp_to_prices
+    # Day 2 is a 2-for-1 split: raw close halves but dlyret is +1%, so adjusted close must rise 1%.
+    raw = pd.DataFrame({"dlycaldt": ["2024-01-02", "2024-01-03", "2024-01-04"],
+                        "dlyopen": [99.0, 50.0, 51.0], "dlyclose": [100.0, 50.5, 50.0],
+                        "dlyret": [np.nan, 0.01, -0.00990099]})
+    px = crsp_to_prices(raw)
+    assert list(px.index) == list(pd.to_datetime(["2024-01-03", "2024-01-04"]))  # leading NaN dropped
+    assert px["close"].iloc[1] / px["close"].iloc[0] == pytest.approx(1 - 0.00990099)
+    assert px["open"].iloc[0] / px["close"].iloc[0] == pytest.approx(50.0 / 50.5)
+    # A missing return in the middle makes later closes NaN instead of a silent 0%.
+    raw.loc[1, "dlyret"] = np.nan
+    raw.loc[0, "dlyret"] = 0.0
+    assert px.shape[0] == 2 and crsp_to_prices(raw)["close"].iloc[1:].isna().all()

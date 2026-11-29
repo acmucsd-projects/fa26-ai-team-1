@@ -62,8 +62,9 @@ Day t = last close before the release is public; t+1 = first tradeable open (fro
 1. Extra Item 2.02 8-Ks: keep every one as a separate event (no filtering in code).
 2. S&P 500 membership: CRSP `crsp.dsp500list_v2` via WRDS (`sp500_members`).
 3. Prices: CRSP via WRDS for all firms and SPY; yfinance is not used.
+4. 8-K/A amendments: dropped; only the original `8-K` (and its acceptance time) is used.
+   1 case in the pilot (CTXS 2017-01-26, amending the 2017-01-25 release).
 
 ## Still open
 1. GICS sector history for the IT filter (CRSP has no GICS). 2018 and 2023-03-17 GICS changes matter.
 2. Linking CRSP PERMNO to SEC CIK for the full universe (CCM link via Compustat, or by hand).
-3. 8-K/A amendments are dropped (only original `8-K` is kept); 1 case in the pilot (CTXS 2017-01-26).

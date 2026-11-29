@@ -1,7 +1,8 @@
 """Daily prices from CRSP (WRDS), flat file format 2.0 (CIZ), cached as one CSV per PERMNO.
 
-Tables (WRDS PostgreSQL): crsp.dsf_v2 (daily stock file), crsp.stksecurityinfohist (ticker history),
-crsp.dsp500list_v2 (daily S&P 500 membership). Legacy SIZ tables (crsp.dsf) stopped at Dec 2024 data,
+Tables (WRDS PostgreSQL, names and fields checked in the WRDS data dictionary 2026-11-29):
+crsp_a_stock.dsf_v2 (daily stock file), crsp_a_stock.stksecurityinfohist (ticker/share type history).
+Legacy SIZ tables (crsp_a_stock.dsf) stopped at Dec 2024 data,
 so they cannot cover t+5 of late-2024 events.
 
 Adjustment: CRSP prices are not adjusted. To get one total-return-consistent series (like
@@ -31,7 +32,7 @@ COMMON_STOCK = ("AND sharetype = 'NS' AND securitytype = 'EQTY' AND securitysubt
 def find_permno(db, ticker, asof, common_only=True):
     """PERMNO of the security that had this ticker on date asof (tickers get reused).
     common_only=True keeps only US common stocks, so a reused ticker cannot match an ETF or a unit."""
-    q = ("SELECT DISTINCT permno FROM crsp.stksecurityinfohist "
+    q = ("SELECT DISTINCT permno FROM crsp_a_stock.stksecurityinfohist "
          "WHERE ticker = %(t)s AND secinfostartdt <= %(d)s AND secinfoenddt >= %(d)s "
          + (COMMON_STOCK if common_only else ""))
     rows = db.raw_sql(q, params={"t": ticker, "d": asof})
@@ -58,16 +59,9 @@ def load_prices(db, permno, start, end, cache_dir="data/raw/crsp"):
     if path.exists():
         raw = pd.read_csv(path)
     else:
-        q = ("SELECT dlycaldt, dlyopen, dlyclose, dlyret FROM crsp.dsf_v2 "
+        q = ("SELECT dlycaldt, dlyopen, dlyclose, dlyret FROM crsp_a_stock.dsf_v2 "
              "WHERE permno = %(p)s AND dlycaldt BETWEEN %(s)s AND %(e)s")
         raw = db.raw_sql(q, params={"p": int(permno), "s": start, "e": end})
         path.parent.mkdir(parents=True, exist_ok=True)
         raw.to_csv(path, index=False)
     return crsp_to_prices(raw)
-
-
-def sp500_members(db):
-    """Every S&P 500 membership spell in CRSP: permno, mbrstartdt, mbrenddt.
-    CRSP updates this table once a year; members still in the index carry the last update date
-    as mbrenddt. GICS sector is NOT in CRSP, so the IT filter needs another source."""
-    return db.raw_sql("SELECT permno, mbrstartdt, mbrenddt FROM crsp.dsp500list_v2")

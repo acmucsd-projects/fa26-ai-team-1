@@ -11,8 +11,12 @@ three-segment labels (overnight, day1, drift).
 - `universe_pilot.csv` - 8 pilot firms keyed by CIK (3 delisted on purpose).
 - `tests/test_edgar.py` - 3 tests, using real AAPL rows.
 - `data/events_8k_202_pilot.csv` - pilot output, 2015-2024, 309 events.
-- `src/prices.py` - CRSP daily prices from WRDS (`crsp.dsf_v2`), adjusted open/close, raw rows cached in
-  `data/raw/crsp/`; PERMNO lookup; S&P 500 membership spells (`crsp.dsp500list_v2`).
+- `src/prices.py` - CRSP daily prices from WRDS (`crsp_a_stock.dsf_v2`), adjusted open/close, raw rows cached
+  in `data/raw/crsp/`; PERMNO lookup (US common stocks only).
+- `src/universe.py` - point-in-time S&P 500 IT spells: CRSP S&P 500 membership x CCM link x Compustat
+  historical GICS sector (45) and CIK; `in_spells` keeps events only while the firm is in the universe.
+- `scripts/build_universe.py` - writes `data/universe_sp500_it_spells.csv` and `universe_sp500_it.csv`.
+- `tests/test_universe.py` - 2 tests (spell filter, CIK parsing).
 - `scripts/add_permno.py` - adds a `permno` column to the universe csv (run once, check by hand).
 - `src/returns.py` - three-segment log returns and market-model abnormal returns vs SPY.
 - `scripts/build_labels.py` - events csv -> `data/labels_8k_202_pilot.csv`.
@@ -22,7 +26,9 @@ three-segment labels (overnight, day1, drift).
     pip install -r requirements.txt
     set SEC_USER_AGENT=Your Name your_email@ucsd.edu      (PowerShell: $env:SEC_USER_AGENT="...")
     python scripts/collect_events.py --universe universe_pilot.csv
-    python scripts/add_permno.py --universe universe_pilot.csv      (needs a WRDS account)
+    python scripts/build_universe.py --start 2015-01-01 --end 2024-12-31   (needs a WRDS account)
+    python scripts/collect_events.py --universe universe_sp500_it.csv --spells data/universe_sp500_it_spells.csv
+    python scripts/add_permno.py --universe universe_pilot.csv      (pilot only; the full universe has permno)
     python scripts/build_labels.py --events data/events_8k_202_pilot.csv --universe universe_pilot.csv
     python -m pytest -q
 
@@ -60,13 +66,19 @@ Day t = last close before the release is public; t+1 = first tradeable open (fro
 
 ## Decisions (2026-11-28)
 1. Extra Item 2.02 8-Ks: keep every one as a separate event (no filtering in code).
-2. S&P 500 membership: CRSP `crsp.dsp500list_v2` via WRDS (`sp500_members`).
+2. Universe: S&P 500 membership from CRSP `crsp_a_indexes.dsp500list_v2`; IT = historical GICS sector 45
+   from CCM `crsp_a_ccm.comphist` (`hgsector`), which also gives the historical CIK (`hcik`); PERMNO-GVKEY
+   via `crsp_a_ccm.ccmxpf_lnkhist` (linktype LU/LC, linkprim P/C, as in Tidy Finance). Table and field
+   names checked in the WRDS data dictionary 2026-11-29 (UCSD subscribes to CRSP, Compustat, CCM).
+   Notes: comphist history starts 2007-04-14; hgsector is Compustat's company GICS and may differ on some
+   days from what S&P uses inside the index; spells are by acceptance date (ET) of the 8-K.
 3. Prices: CRSP via WRDS for all firms and SPY; yfinance is not used.
 4. 8-K/A amendments: dropped; only the original `8-K` (and its acceptance time) is used.
    1 case in the pilot (CTXS 2017-01-26, amending the 2017-01-25 release).
 5. PERMNO lookup keeps US common stocks only (CIZ: sharetype NS, securitytype EQTY, securitysubtype COM,
    primaryexch N/A/Q; same as legacy share code 10/11). SPY is looked up without this filter.
 
-## Still open
-1. GICS sector history for the IT filter (CRSP has no GICS). 2018 and 2023-03-17 GICS changes matter.
-2. Linking CRSP PERMNO to SEC CIK for the full universe (CCM link via Compustat, or by hand).
+## Not run yet
+The WRDS queries have not been run against real data (no WRDS access from the build environment).
+First run: check `build_universe.py` output by hand for known cases, e.g. GOOGL/META leaving IT in 2018,
+V/MA leaving on 2023-03-17, XLNX/CTXS/VMW present until their delisting, and firms with missing CIK.

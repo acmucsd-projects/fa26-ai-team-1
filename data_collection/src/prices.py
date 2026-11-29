@@ -22,10 +22,18 @@ def connect(username=None):
     return wrds.Connection(wrds_username=username)
 
 
-def find_permno(db, ticker, asof):
-    """PERMNO of the security that had this ticker on date asof (tickers get reused)."""
+# US common stocks in CIZ terms (same as legacy share code 10/11 on NYSE/AMEX/NASDAQ), following
+# Tidy Finance, "WRDS, CRSP, and Compustat". Not used for the market ETF (SPY is not common stock).
+COMMON_STOCK = ("AND sharetype = 'NS' AND securitytype = 'EQTY' AND securitysubtype = 'COM' "
+                "AND primaryexch IN ('N', 'A', 'Q') ")
+
+
+def find_permno(db, ticker, asof, common_only=True):
+    """PERMNO of the security that had this ticker on date asof (tickers get reused).
+    common_only=True keeps only US common stocks, so a reused ticker cannot match an ETF or a unit."""
     q = ("SELECT DISTINCT permno FROM crsp.stksecurityinfohist "
-         "WHERE ticker = %(t)s AND secinfostartdt <= %(d)s AND secinfoenddt >= %(d)s")
+         "WHERE ticker = %(t)s AND secinfostartdt <= %(d)s AND secinfoenddt >= %(d)s "
+         + (COMMON_STOCK if common_only else ""))
     rows = db.raw_sql(q, params={"t": ticker, "d": asof})
     if len(rows) != 1:
         raise ValueError(f"{ticker} on {asof}: expected 1 permno, got {list(rows['permno'])}")

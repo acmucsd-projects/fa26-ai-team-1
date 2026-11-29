@@ -109,3 +109,18 @@ def test_crsp_to_prices_uses_total_return_and_same_day_open_ratio():
     raw.loc[1, "dlyret"] = np.nan
     raw.loc[0, "dlyret"] = 0.0
     assert px.shape[0] == 2 and crsp_to_prices(raw)["close"].iloc[1:].isna().all()
+
+
+def test_find_permno_common_stock_filter():
+    from src.prices import find_permno
+
+    class FakeDB:
+        def raw_sql(self, q, params):
+            self.q = q
+            return pd.DataFrame({"permno": [14593]})
+
+    db = FakeDB()
+    assert find_permno(db, "AAPL", "2015-01-27") == 14593
+    assert "sharetype = 'NS'" in db.q and "securitysubtype = 'COM'" in db.q
+    find_permno(db, "SPY", "2013-01-02", common_only=False)
+    assert "sharetype" not in db.q

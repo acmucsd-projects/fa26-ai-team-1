@@ -30,7 +30,7 @@ events = pd.read_csv(args.events)
 events["accepted_et"] = pd.to_datetime(events["accepted_et"], utc=True).dt.tz_convert("America/New_York")
 permno = pd.read_csv(args.universe).set_index("ticker")["permno"]
 db = connect(args.wrds_user)
-mkt = load_prices(db, find_permno(db, args.market, args.start), args.start, args.end)
+mkt = load_prices(db, find_permno(db, args.market, args.start, common_only=False), args.start, args.end)
 
 rows = []
 for ticker, group in events.groupby("ticker"):

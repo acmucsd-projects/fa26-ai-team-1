@@ -16,7 +16,7 @@ three-segment labels (overnight, day1, drift).
 - `scripts/add_permno.py` - adds a `permno` column to the universe csv (run once, check by hand).
 - `src/returns.py` - three-segment log returns and market-model abnormal returns vs SPY.
 - `scripts/build_labels.py` - events csv -> `data/labels_8k_202_pilot.csv`.
-- `tests/test_returns.py` - 7 tests (synthetic prices, one real AAPL event, CRSP adjustment).
+- `tests/test_returns.py` - 8 tests (synthetic prices, one real AAPL event, CRSP adjustment, PERMNO filter).
 
 ## Run
     pip install -r requirements.txt
@@ -64,6 +64,8 @@ Day t = last close before the release is public; t+1 = first tradeable open (fro
 3. Prices: CRSP via WRDS for all firms and SPY; yfinance is not used.
 4. 8-K/A amendments: dropped; only the original `8-K` (and its acceptance time) is used.
    1 case in the pilot (CTXS 2017-01-26, amending the 2017-01-25 release).
+5. PERMNO lookup keeps US common stocks only (CIZ: sharetype NS, securitytype EQTY, securitysubtype COM,
+   primaryexch N/A/Q; same as legacy share code 10/11). SPY is looked up without this filter.
 
 ## Still open
 1. GICS sector history for the IT filter (CRSP has no GICS). 2018 and 2023-03-17 GICS changes matter.

@@ -90,4 +90,4 @@ Report both evaluations.
 | drift | 0.511 [0.462, 0.562] | 0.484 [0.435, 0.531] | 0.012 [-0.077, 0.099] | 0.018 [-0.069, 0.100] |
 
 Still null. Backtest (beta-hedged, `sum` weighting): no event-level |t| above 1.9 at zero cost;
-best gross Sharpe 0.44 (xgb_drift, day1 exit), about 0.1 or below at 5 bp one-way.
+best gross Sharpe 0.44 (xgb_drift, day1 exit), 0.16 or below at 5 bp one-way.

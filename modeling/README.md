@@ -37,7 +37,7 @@ Year is left out on purpose: with a time split the test years are outside the tr
 
 Used by the model since 2026-12-05 (only features with a literature source): `mom_1m`, `mom_12_1`,
 `prev_ar_*`, `log_mcap`. `vol_60`, `beta`, `pre_market` stay in the csv but are not used.
-The test results below were scored with all 9 features.
+
 
 ## Baseline design
 - Targets: sign of `ar_overnight`, `ar_day1`, `ar_drift` (1 if > 0).
@@ -77,3 +77,17 @@ Every CI includes 0.5 (AUC) and 0 (IC): pre-event prices carry no detectable sig
 any segment. Backtest (350-377 trades per signal, 495-499 trading days): no event-level t-stat
 above 1.1 at zero cost; the best gross beta-hedged Sharpe (`sum` weighting) is 0.66 (logit_drift, t5
 exit), 0.41 at 5 bp, and every day1/t5 signal is near or below zero at 10 bp one-way.
+
+### Second test evaluation (2026-12-05, 6 features)
+The test years were scored a second time after dropping `vol_60`, `beta`, `pre_market` (a change
+made for lack of a literature source, not in response to the first test results, which were null).
+Report both evaluations.
+
+| target | logit AUC | XGB AUC | logit IC | XGB IC |
+|---|---|---|---|---|
+| overnight | 0.501 [0.453, 0.553] | 0.485 [0.436, 0.535] | -0.014 [-0.100, 0.074] | -0.004 [-0.098, 0.086] |
+| day1 | 0.521 [0.474, 0.569] | 0.499 [0.447, 0.547] | 0.025 [-0.058, 0.111] | -0.006 [-0.092, 0.076] |
+| drift | 0.511 [0.462, 0.562] | 0.484 [0.435, 0.531] | 0.012 [-0.077, 0.099] | 0.018 [-0.069, 0.100] |
+
+Still null. Backtest (beta-hedged, `sum` weighting): no event-level |t| above 1.9 at zero cost;
+best gross Sharpe 0.44 (xgb_drift, day1 exit), about 0.1 or below at 5 bp one-way.

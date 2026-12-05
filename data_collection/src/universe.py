@@ -41,6 +41,29 @@ def it_spells(db, start, end, sector=IT_SECTOR):
     return sp.sort_values(["permno", "start_date"]).reset_index(drop=True)
 
 
+# Known GICS sector changes that Compustat comphist records late. comphist moves these firms out of
+# sector 45 only at its next weekly snapshot (2018-10-13 for GOOGL/META, 2023-04-08 for V/MA), about
+# 3 weeks after the real change. Source: S&P/MSCI GICS structure changes of 2018 (Communication Services,
+# effective after the close on Fri 2018-09-21) and 2023 (payments firms to Financials, effective after
+# the close on Fri 2023-03-17). Value = last day in IT.
+GICS_LAST_IT_DAY = {
+    "GOOGL": "2018-09-21",
+    "META": "2018-09-21",
+    "V": "2023-03-17",
+    "MA": "2023-03-17",
+}
+
+
+def apply_gics_overrides(spells, overrides=GICS_LAST_IT_DAY):
+    """Clip spells of the listed tickers at their real last IT day; drop spells that start after it.
+    Matches on the ticker column, so every CIK of a ticker is clipped (GOOGL has two)."""
+    last = pd.to_datetime(spells["ticker"].map(overrides))
+    sp = spells[~(last.notna() & (spells["start_date"] > last))].copy()
+    last = last.loc[sp.index]
+    sp["end_date"] = sp["end_date"].where(last.isna() | (sp["end_date"] <= last), last)
+    return sp.reset_index(drop=True)
+
+
 def last_ticker(db, permnos):
     """Latest CRSP ticker for each PERMNO (only used as a readable label and for EDGAR file names)."""
     q = ("SELECT permno, ticker, secinfoenddt FROM crsp_a_stock.stksecurityinfohist "

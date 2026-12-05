@@ -28,7 +28,8 @@ args = p.parse_args()
 
 events = pd.read_csv(args.events)
 events["accepted_et"] = pd.to_datetime(events["accepted_et"], utc=True).dt.tz_convert("America/New_York")
-permno = pd.read_csv(args.universe).set_index("ticker")["permno"]
+# one row per (permno, cik), so a ticker repeats when a firm changed CIK (e.g. AVGO); each ticker has one permno
+permno = pd.read_csv(args.universe).drop_duplicates("ticker").set_index("ticker")["permno"]
 db = connect(args.wrds_user)
 mkt = load_prices(db, find_permno(db, args.market, args.start, common_only=False), args.start, args.end)
 

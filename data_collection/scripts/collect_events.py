@@ -43,6 +43,11 @@ if args.spells:
     n = len(events)
     events = in_spells(events, spells)
     print(f"kept {len(events)} of {n} events inside S&P 500 IT spells")
+# Decision 2026-12-05: intraday releases (9:30-16:00 ET) are dropped; the labels assume the news
+# arrives while the market is closed.
+intraday = events["session"] == "intraday"
+events = events[~intraday].reset_index(drop=True)
+print(f"dropped {intraday.sum()} intraday events")
 Path(args.out).parent.mkdir(parents=True, exist_ok=True)
 events.to_csv(args.out, index=False)
 print(f"saved {len(events)} events to {args.out}")

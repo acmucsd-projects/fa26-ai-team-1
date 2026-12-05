@@ -1,6 +1,6 @@
 import pandas as pd
 
-from src.universe import in_spells, it_spells
+from src.universe import apply_gics_overrides, in_spells, it_spells
 
 
 def test_in_spells_keeps_only_events_inside_a_spell_of_the_same_cik():
@@ -28,3 +28,14 @@ def test_it_spells_parses_cik_and_dates():
     sp = it_spells(FakeDB(), "2015-01-01", "2024-12-31")
     assert sp["cik"].iloc[0] == 320193
     assert sp["start_date"].iloc[0] == pd.Timestamp("2015-01-01")
+
+
+def test_gics_override_clips_end_and_drops_later_spells():
+    spells = pd.DataFrame({
+        "ticker": ["V", "V", "AAPL"],
+        "start_date": pd.to_datetime(["2022-12-10", "2023-03-25", "2022-12-10"]),
+        "end_date": pd.to_datetime(["2023-04-07", "2023-04-07", "2023-04-07"]),
+    })
+    sp = apply_gics_overrides(spells, {"V": "2023-03-17"})
+    assert list(sp["ticker"]) == ["V", "AAPL"]
+    assert list(sp["end_date"]) == [pd.Timestamp("2023-03-17"), pd.Timestamp("2023-04-07")]

@@ -16,21 +16,35 @@ three-segment labels (overnight, day1, drift).
 - `src/universe.py` - point-in-time S&P 500 IT spells: CRSP S&P 500 membership x CCM link x Compustat
   historical GICS sector (45) and CIK; `in_spells` keeps events only while the firm is in the universe.
 - `scripts/build_universe.py` - writes `data/universe_sp500_it_spells.csv` and `universe_sp500_it.csv`.
-- `tests/test_universe.py` - 2 tests (spell filter, CIK parsing).
+- `tests/test_universe.py` - 3 tests (spell filter, CIK parsing, GICS override).
 - `scripts/add_permno.py` - adds a `permno` column to the universe csv (run once, check by hand).
 - `src/returns.py` - three-segment log returns and market-model abnormal returns vs SPY.
-- `scripts/build_labels.py` - events csv -> `data/labels_8k_202_pilot.csv`.
+- `scripts/build_labels.py` - events csv -> labels csv (default `data/labels_8k_202_pilot.csv`; pass `--out`).
+- Full-universe outputs (2015-2024): `universe_sp500_it.csv`, `data/universe_sp500_it_spells.csv`,
+  `data/events_8k_202.csv`, `data/labels_8k_202.csv`.
 - `tests/test_returns.py` - 8 tests (synthetic prices, one real AAPL event, CRSP adjustment, PERMNO filter).
 
 ## Run
     pip install -r requirements.txt
     set SEC_USER_AGENT=Your Name your_email@ucsd.edu      (PowerShell: $env:SEC_USER_AGENT="...")
     python scripts/collect_events.py --universe universe_pilot.csv
-    python scripts/build_universe.py --start 2015-01-01 --end 2024-12-31   (needs a WRDS account)
-    python scripts/collect_events.py --universe universe_sp500_it.csv --spells data/universe_sp500_it_spells.csv
+    python scripts/build_universe.py --start 2015-01-01 --end 2024-12-31 --wrds-user YOUR_WRDS_USER
+    python scripts/collect_events.py --universe universe_sp500_it.csv --spells data/universe_sp500_it_spells.csv --out data/events_8k_202.csv
+    python scripts/build_labels.py --events data/events_8k_202.csv --universe universe_sp500_it.csv --out data/labels_8k_202.csv --wrds-user YOUR_WRDS_USER
     python scripts/add_permno.py --universe universe_pilot.csv      (pilot only; the full universe has permno)
     python scripts/build_labels.py --events data/events_8k_202_pilot.csv --universe universe_pilot.csv
     python -m pytest -q
+
+Pass `--wrds-user`: without it the wrds package suggests the Windows user name. The first connection asks
+for the password and Duo, and offers to save `%APPDATA%\postgresql\pgpass.conf` (later runs need no login).
+
+Install on Python 3.14: `wrds` 3.5.0 pins `pandas<2.3`, which has no Python 3.14 wheel, so
+`pip install -r requirements.txt` fails. Install its other dependencies by hand and wrds without them:
+
+    pip install pandas requests numpy pytest "psycopg2-binary>=2.9,<2.10" "sqlalchemy>=2,<2.1" "ipython<=9.8.0"
+    pip install --no-deps wrds==3.5.0
+
+All queries ran with pandas 3.0.5 (2026-12-01).
 
 ## Verified facts (checked 2026-11-20)
 - `acceptanceDateTime` in the submissions JSON is real UTC, not Eastern. AAPL 0000320193-24-000080:
@@ -78,7 +92,26 @@ Day t = last close before the release is public; t+1 = first tradeable open (fro
 5. PERMNO lookup keeps US common stocks only (CIZ: sharetype NS, securitytype EQTY, securitysubtype COM,
    primaryexch N/A/Q; same as legacy share code 10/11). SPY is looked up without this filter.
 
-## Not run yet
-The WRDS queries have not been run against real data (no WRDS access from the build environment).
-First run: check `build_universe.py` output by hand for known cases, e.g. GOOGL/META leaving IT in 2018,
-V/MA leaving on 2023-03-17, XLNX/CTXS/VMW present until their delisting, and firms with missing CIK.
+6. GICS lag (2026-12-05): comphist moves GOOGL/META out of sector 45 on 2018-10-13 and V/MA on 2023-04-08,
+   about 3 weeks after the real GICS changes. `GICS_LAST_IT_DAY` in `src/universe.py` clips their spells at
+   the real last IT day (2018-09-21 and 2023-03-17, after-close effective dates of the 2018 and 2023 GICS
+   changes). No earnings 8-K fell inside the extra 3 weeks, so the event count did not change.
+7. Intraday releases (9:30-16:00 ET) are dropped in `collect_events.py` (73 events in the full run).
+8. SMCI: CRSP has no dlyret from 2019-03-08 (Nasdaq delisting), so its 3 events in 2024 get NaN labels.
+   Left as is.
+9. `build_labels.py` dedupes the universe by ticker before mapping to PERMNO: the universe has one row per
+   (permno, cik), so a firm that changed CIK repeats its ticker (AVGO 3 rows; GOOGL, XRX, DXC 2). Each
+   ticker maps to one PERMNO.
+
+## First full run (2026-12-01, rerun 2026-12-05)
+- Universe: 1422 spell rows (comphist has one row per weekly snapshot; 122 after merging adjacent rows),
+  115 PERMNOs, 120 (permno, cik) pairs, 0 missing CIK. 4 PERMNOs have 2+ CIKs (XRX, DXC, GOOGL, AVGO),
+  all corporate reorganizations.
+- AAPL, MSFT, NVDA present throughout; XLNX to 2022-02-14, CTXS to 2022-09-30.
+- VMW is not in the universe: it has no row in `dsp500list_v2` (never an S&P 500 member).
+- GOOG (class C, PERMNO 14542) is excluded: its CCM link is linkprim J. It shares Alphabet's CIK, so no
+  8-K is lost; prices use GOOGL.
+- Events: 4377 Item 2.02 8-Ks, 2886 inside IT spells, 2813 after dropping intraday
+  (2092 after_close, 721 pre_market), 113 tickers.
+- Labels: 2813 rows, 2794 with `ar_total`. NaN: PYPL 5, HPE 5, CSRA 3, VNT 3 (new listings, short beta
+  history; `r_*` present) and SMCI 3 (see decision 8).

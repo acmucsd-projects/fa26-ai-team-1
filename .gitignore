@@ -1,3 +1,5 @@
 __pycache__/
 .pytest_cache/
 data_collection/data/raw/
+modeling/data/raw/
+modeling/data/predictions_*.csv

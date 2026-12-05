@@ -64,7 +64,7 @@ def daily_paths(events, prices, mkt, hold):
     return pd.DataFrame(rows)
 
 
-def calendar_time(paths, side, trading_days, cost_bp=0.0, col="ar", weighting="equal"):
+def calendar_time(paths, side, trading_days, cost_bp=0.0, col="ar", weighting="sum"):
     """Daily long-short returns on trading_days. paths from daily_paths; side from assign_sides.
     weighting="equal": each leg is an equal-weight portfolio of its open positions (classic
       calendar-time; a day with one open position puts the whole leg in that stock).

@@ -53,6 +53,7 @@ Year is left out on purpose: with a time split the test years are outside the tr
 - Calendar-time daily series (Fama 1998; Mitchell & Stafford 2000), two weightings:
   `equal` = equal weight inside each leg (one open position = whole leg); `sum` = fixed size per position.
   They can disagree a lot when few events are open per day (most days have 0-2 open positions).
+  Main weighting: `sum` (chosen 2026-12-05; matches the per-trade mean). `equal` is still printed for reference.
 - Costs: one-way bp, charged at entry and exit; default grid 0/5/10/20 (design choice). Reference:
   Frazzini, Israel & Moskowitz (2018) report about 9 bp average market impact for large-cap trades.
 - Sharpe: annualized with sqrt(252), on all trading days of the traded quarters, including empty days.

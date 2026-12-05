@@ -35,6 +35,10 @@ Inputs: `data_collection/data/labels_8k_202.csv` and the CRSP price cache in `da
 
 Year is left out on purpose: with a time split the test years are outside the training range.
 
+Used by the model since 2026-12-05 (only features with a literature source): `mom_1m`, `mom_12_1`,
+`prev_ar_*`, `log_mcap`. `vol_60`, `beta`, `pre_market` stay in the csv but are not used.
+The test results below were scored with all 9 features.
+
 ## Baseline design
 - Targets: sign of `ar_overnight`, `ar_day1`, `ar_drift` (1 if > 0).
 - Split: train 2015-2021, validate 2022, test 2023-2024. Hyperparameters picked by validation AUC

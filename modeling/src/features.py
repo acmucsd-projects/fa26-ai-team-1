@@ -16,8 +16,11 @@ MOM_LONG = 252
 VOL_DAYS = 60
 HORIZON = 5  # drift ends at C_{t+5}, same as data_collection/src/returns.py
 
-FEATURES = ["mom_1m", "mom_12_1", "vol_60", "beta", "prev_ar_overnight", "prev_ar_day1",
-            "prev_ar_drift", "pre_market", "log_mcap"]
+# Model inputs (Charles, 2026-12-05): only features with a literature source.
+#   mom_1m: Jegadeesh (1990); mom_12_1: Jegadeesh & Titman (1993);
+#   prev_ar_*: PEAD literature (Bernard & Thomas 1989, 1990); log_mcap: size, Banz (1981).
+# vol_60, beta and pre_market are still written to the features csv but not used.
+FEATURES = ["mom_1m", "mom_12_1", "prev_ar_overnight", "prev_ar_day1", "prev_ar_drift", "log_mcap"]
 
 
 def price_features(close, t1):

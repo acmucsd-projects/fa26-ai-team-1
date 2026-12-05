@@ -58,3 +58,17 @@ Year is left out on purpose: with a time split the test years are outside the tr
 - Sharpe: annualized with sqrt(252), on all trading days of the traded quarters, including empty days.
 - `sharpe_diff_test`: Ledoit & Wolf (2008) delta-method test with a Newey-West kernel (simplified:
   the paper uses a prewhitened Parzen kernel and also a block bootstrap).
+
+## Results (test 2023-2024 scored once on 2026-12-05; models refit on 2015-2022)
+Classification, 533 test events, 95% bootstrap CIs:
+
+| target | logit AUC | XGB AUC | logit IC | XGB IC |
+|---|---|---|---|---|
+| overnight | 0.484 [0.436, 0.532] | 0.478 [0.431, 0.529] | -0.026 [-0.109, 0.057] | -0.034 [-0.121, 0.058] |
+| day1 | 0.523 [0.476, 0.572] | 0.497 [0.449, 0.546] | 0.030 [-0.055, 0.114] | 0.024 [-0.062, 0.108] |
+| drift | 0.517 [0.465, 0.567] | 0.498 [0.445, 0.545] | 0.069 [-0.022, 0.152] | 0.006 [-0.083, 0.090] |
+
+Every CI includes 0.5 (AUC) and 0 (IC): pre-event prices carry no detectable signal for the sign of
+any segment. Backtest (350-377 trades per signal, 495-499 trading days): no event-level t-stat
+above 1.1 at zero cost; the best gross beta-hedged Sharpe (`sum` weighting) is 0.66 (logit_drift, t5
+exit), 0.41 at 5 bp, and every day1/t5 signal is near or below zero at 10 bp one-way.

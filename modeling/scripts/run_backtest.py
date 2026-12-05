@@ -27,10 +27,12 @@ args = p.parse_args()
 
 ev = pd.read_csv(args.features, parse_dates=["t1"])
 sig = pd.read_csv(args.signals)
-sig = sig[sig["split"] == args.split][["accession", args.signal]]
+# all out-of-sample rows are kept for breakpoints (e.g. 2022Q4 val sets 2023Q1), but only
+# events of --split are traded
+sig = sig[["accession", "split", args.signal]].dropna()
 ev = ev.merge(sig, on="accession", how="inner").dropna(subset=["beta", "ar_total"])
 ev = ev.sort_values("t1").reset_index(drop=True)
-side = assign_sides(ev, args.signal)
+side = assign_sides(ev, args.signal).where(ev["split"] == args.split, 0)
 
 mkt = cached_prices(SPY_PERMNO)
 prices = {pn: cached_prices(pn) for pn in ev["permno"].unique()}

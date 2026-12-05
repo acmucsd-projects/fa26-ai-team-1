@@ -21,7 +21,7 @@ def test_calendar_time_costs_and_weighting():
     paths = pd.DataFrame({"event": [0, 1, 2], "date": [days[0]] * 3, "ar": [0.01, 0.03, -0.02],
                           "cost_days": [2, 2, 2]})
     side = pd.Series({0: 1, 1: 1, 2: -1})
-    eq = calendar_time(paths, side, days, cost_bp=10)
+    eq = calendar_time(paths, side, days, cost_bp=10, weighting="equal")
     # long leg mean(0.01, 0.03) - 0.002 = 0.018; short leg -0.02 + 0.002 = -0.018
     assert np.isclose(eq.iloc[0], 0.036) and eq.iloc[1] == 0
     sm = calendar_time(paths, side, days, weighting="sum")
